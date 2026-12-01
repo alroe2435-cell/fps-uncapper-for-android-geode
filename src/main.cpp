@@ -1,226 +1,93 @@
-#include <Geode/Geode.hpp>
-#include <Geode/ui/GeodeUI.hpp>
-#include <Geode/utils/cocos.hpp>
-#include <Geode/binding/PauseLayer.hpp>
-#include <Geode/modify/MenuLayer.hpp>
-#include <Geode/modify/PlayLayer.hpp>
+#include "Config.hpp"
+
 #include <Geode/modify/CCDirector.hpp>
+#include <Geode/modify/CCParticleSystem.hpp>
+#include <Geode/modify/MenuLayer.hpp>
+
 #include <chrono>
 #include <thread>
-#include <algorithm>
-#include <cmath>
 
 #ifdef GEODE_IS_ANDROID
 #include <EGL/egl.h>
 #endif
 
 using namespace geode::prelude;
+using Clock = std::chrono::steady_clock;
 
-// מנקים את מגבלת המשחק; המגביל שלנו עושה את כל העבודה
-static void applyFps() {
-    if (!Mod::get()->getSettingValue<bool>("fps-override")) return;
-    CCDirector::get()->setAnimationInterval(1.0 / 10000.0);
+FPSConfig& cfg() {
+    static FPSConfig c;
+    return c;
 }
 
-// מגביל יציב: שינה גסה + המתנה מדויקת בסוף
-static void limitFrameRate() {
-    auto mod = Mod::get();
-    if (!mod->getSettingValue<bool>("fps-override")) return;
-    if (mod->getSettingValue<bool>("fps-unlimited")) return;
+void refreshConfig() {
+    auto m = Mod::get();
+    auto& c = cfg();
+    bool newOverride  = m->getSettingValue<bool>("fps-override");
+    bool newUnlimited = m->getSettingValue<bool>("fps-unlimited");
+    int  newCap       = static_cast<int>(m->getSettingValue<int64_t>("fps-cap"));
+    bool newVsync     = m->getSettingValue<bool>("vsync-off");
 
-    auto fps = mod->getSettingValue<int64_t>("fps-cap");
-    if (fps < 30) fps = 30;
+    if (newOverride != c.override_ || newUnlimited != c.unlimited || newCap != c.cap || newVsync != c.vsyncOff)
+        c.dirty = true;
 
-    using clock = std::chrono::steady_clock;
-    static auto next = clock::now();
-
-    auto target = std::chrono::duration_cast<clock::duration>(
-        std::chrono::duration<double>(1.0 / static_cast<double>(fps))
-    );
-
-    auto now = clock::now();
-    if (now < next) {
-        auto remaining = next - now;
-        if (remaining > std::chrono::microseconds(1500)) {
-            std::this_thread::sleep_for(remaining - std::chrono::microseconds(1000));
-        }
-        while (clock::now() < next) {}
-    }
-
-    now = clock::now();
-    next += target;
-    if (next < now) next = now;
+    c.override_     = newOverride;
+    c.unlimited     = newUnlimited;
+    c.cap           = std::clamp(newCap, 30, 480);
+    c.smooth        = m->getSettingValue<bool>("smooth-pacing");
+    c.vsyncOff      = newVsync;
+    c.hideParticles = m->getSettingValue<bool>("hide-particles");
+    updateFloatingButtonVisibility();
 }
 
-static CCPoint buttonWorldPos() {
-    auto win = CCDirector::get()->getWinSize();
-    float x = static_cast<float>(Mod::get()->getSettingValue<int64_t>("button-x"));
-    float y = static_cast<float>(Mod::get()->getSettingValue<int64_t>("button-y"));
-    return CCPoint(win.width * x / 100.f, win.height * y / 100.f);
+$execute {
+    refreshConfig();
 }
 
-// כפתור שאפשר לגרור (כמו GDH). לחיצה = הגדרות, גרירה = הזזה
-class DragButton : public CCLayer {
-public:
-    CCNode* m_sprite = nullptr;
-    bool m_touching = false;
-    bool m_dragged = false;
-    CCPoint m_startPos;
-
-    static DragButton* create() {
-        auto ret = new DragButton();
-        if (ret && ret->init()) {
-            ret->autorelease();
-            return ret;
-        }
-        CC_SAFE_DELETE(ret);
-        return nullptr;
-    }
-
-    bool init() override {
-        if (!CCLayer::init()) return false;
-
-        auto sprite = ButtonSprite::create("FPS");
-        sprite->setScale(0.55f);
-        this->addChild(sprite);
-        m_sprite = sprite;
-
-        this->setID("fps-boost-btn"_spr);
-        this->setTouchEnabled(true);
-        return true;
-    }
-
-    void registerWithTouchDispatcher() override {
-        CCDirector::get()->getTouchDispatcher()->addTargetedDelegate(this, -5000, true);
-    }
-
-    bool hits(CCTouch* touch) {
-        auto local = m_sprite->convertToNodeSpace(touch->getLocation());
-        auto size = m_sprite->getContentSize();
-        float pad = 10.f;
-        return local.x >= -pad && local.y >= -pad &&
-               local.x <= size.width + pad && local.y <= size.height + pad;
-    }
-
-    bool ccTouchBegan(CCTouch* touch, CCEvent*) override {
-        if (!this->isVisible() || !hits(touch)) return false;
-        m_touching = true;
-        m_dragged = false;
-        m_startPos = touch->getLocation();
-        return true;
-    }
-
-    void ccTouchMoved(CCTouch* touch, CCEvent*) override {
-        auto loc = touch->getLocation();
-        if (!m_dragged && ccpDistance(loc, m_startPos) > 12.f) m_dragged = true;
-        if (m_dragged) this->setPosition(loc);
-    }
-
-    void ccTouchEnded(CCTouch*, CCEvent*) override {
-        m_touching = false;
-        if (m_dragged) {
-            savePosition();
-        } else {
-            openSettingsPopup(Mod::get(), false);
-        }
-    }
-
-    void ccTouchCancelled(CCTouch*, CCEvent*) override {
-        m_touching = false;
-    }
-
-    void savePosition() {
-        auto win = CCDirector::get()->getWinSize();
-        auto pos = this->getPosition();
-        int64_t x = static_cast<int64_t>(std::lround(pos.x / win.width * 100.f));
-        int64_t y = static_cast<int64_t>(std::lround(pos.y / win.height * 100.f));
-        x = std::clamp<int64_t>(x, 0, 100);
-        y = std::clamp<int64_t>(y, 0, 100);
-        Mod::get()->setSettingValue<int64_t>("button-x", x);
-        Mod::get()->setSettingValue<int64_t>("button-y", y);
-    }
-};
-
-static void hideParticles(CCNode* node, int depth) {
-    if (!node || depth > 6) return;
-
-    if (auto particles = typeinfo_cast<CCParticleSystem*>(node)) {
-        if (particles->isVisible()) particles->setVisible(false);
-        return;
-    }
-
-    auto children = node->getChildren();
-    if (!children || children->count() > 200) return;
-
-    for (auto child : CCArrayExt<CCNode*>(children)) {
-        hideParticles(child, depth + 1);
-    }
-}
-
-// כפתור מוצג בתפריטים ובעצירה, ונעלם בתוך שלב
-static void updateScene() {
-    auto scene = CCDirector::get()->getRunningScene();
-    if (!scene) return;
-
-    auto playLayer = scene->getChildByType<PlayLayer>(0);
-    bool inLevel = playLayer != nullptr;
-    bool paused = scene->getChildByType<PauseLayer>(0) != nullptr;
-    bool shouldShow = !inLevel || paused;
-
-    auto existing = typeinfo_cast<DragButton*>(scene->getChildByID("fps-boost-btn"_spr));
-
-    if (inLevel && Mod::get()->getSettingValue<bool>("hide-particles")) {
-        hideParticles(playLayer, 0);
-    }
-
-    if (shouldShow) {
-        if (!existing) {
-            auto button = DragButton::create();
-            if (button) {
-                button->setPosition(buttonWorldPos());
-                scene->addChild(button, 10000);
-            }
-        } else if (!existing->m_touching) {
-            existing->setPosition(buttonWorldPos());
-        }
-    } else if (existing) {
-        existing->removeFromParent();
-    }
-}
-
-class $modify(FpsDirector, CCDirector) {
+// ---------------------------------------------------------------------------
+// Frame pacing.
+//
+// Why 150 / 240 / 250 "feel like 30": std::sleep / the stock cocos loop only
+// have ~1-4 ms of granularity, so a 4 ms target (250 FPS) alternates between
+// 2 ms and 8 ms frames. The average FPS counter says 250 but the motion
+// judders. We sleep for most of the time and busy-wait the last ~1.2 ms, and we
+// schedule against an absolute deadline (no drift, no accumulated error).
+// ---------------------------------------------------------------------------
+class $modify(FPSDirector, CCDirector) {
     void drawScene() {
-        static int frame = 0;
-        frame++;
+        auto& c = cfg();
 
-#ifdef GEODE_IS_ANDROID
-        if (frame % 120 == 0 && Mod::get()->getSettingValue<bool>("vsync-off")) {
-            auto display = eglGetCurrentDisplay();
-            if (display != EGL_NO_DISPLAY) {
-                eglSwapInterval(display, 0);
-            }
-        }
-#endif
-        if (frame % 30 == 0) {
-            updateScene();
+        // Re-read settings about once per second (cheap, avoids per-frame lookups).
+        static Clock::time_point lastRefresh = Clock::now();
+        static Clock::time_point deadline = Clock::now();
+        auto now = Clock::now();
+        if (now - lastRefresh > std::chrono::seconds(1)) {
+            lastRefresh = now;
+            refreshConfig();
         }
 
-        limitFrameRate();
+        if (c.dirty.exchange(false)) {
+            this->applyFPS();
+        }
+
         CCDirector::drawScene();
-    }
-};
 
-class $modify(FpsMenuLayer, MenuLayer) {
-    bool init() {
-        if (!MenuLayer::init()) return false;
-        applyFps();
-        return true;
-    }
-};
+        if (!c.override_ || c.unlimited || !c.smooth) {
+            deadline = Clock::now();
+            return;
+        }
 
-class $modify(FpsPlayLayer, PlayLayer) {
-    void setupHasCompleted() {
-        PlayLayer::setupHasCompleted();
-        applyFps();
-    }
-};
+        auto interval = std::chrono::nanoseconds(1'000'000'000LL / std::max(1, c.cap.load()));
+        deadline += interval;
+
+        auto after = Clock::now();
+        if (after > deadline + interval * 2) {
+            // We fell behind (loading, lag spike): resync instead of rushing to catch up.
+            deadline = after;
+            return;
+        }
+
+        constexpr auto spin = std::chrono::microseconds(1200);
+        auto sleepUntil = deadline - spin;
+        if (Clock::now() < sleepUntil) {
+            std::this_thread::sleep_until(sleepUntil);
+        }
