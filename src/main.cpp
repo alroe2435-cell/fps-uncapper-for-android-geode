@@ -1,10 +1,14 @@
 #include <Geode/Geode.hpp>
 #include <Geode/ui/GeodeUI.hpp>
 #include <Geode/utils/cocos.hpp>
+#include <Geode/binding/PauseLayer.hpp>
 #include <Geode/modify/MenuLayer.hpp>
 #include <Geode/modify/PlayLayer.hpp>
-#include <Geode/modify/PauseLayer.hpp>
 #include <Geode/modify/CCDirector.hpp>
+#include <chrono>
+#include <thread>
+#include <algorithm>
+#include <cmath>
 
 #ifdef GEODE_IS_ANDROID
 #include <EGL/egl.h>
@@ -12,19 +16,40 @@
 
 using namespace geode::prelude;
 
+// מנקים את מגבלת המשחק; המגביל שלנו עושה את כל העבודה
 static void applyFps() {
+    if (!Mod::get()->getSettingValue<bool>("fps-override")) return;
+    CCDirector::get()->setAnimationInterval(1.0 / 10000.0);
+}
+
+// מגביל יציב: שינה גסה + המתנה מדויקת בסוף
+static void limitFrameRate() {
     auto mod = Mod::get();
     if (!mod->getSettingValue<bool>("fps-override")) return;
+    if (mod->getSettingValue<bool>("fps-unlimited")) return;
 
-    double interval;
-    if (mod->getSettingValue<bool>("fps-unlimited")) {
-        interval = 1.0 / 10000.0;
-    } else {
-        auto fps = mod->getSettingValue<int64_t>("fps-cap");
-        if (fps < 30) fps = 30;
-        interval = 1.0 / static_cast<double>(fps);
+    auto fps = mod->getSettingValue<int64_t>("fps-cap");
+    if (fps < 30) fps = 30;
+
+    using clock = std::chrono::steady_clock;
+    static auto next = clock::now();
+
+    auto target = std::chrono::duration_cast<clock::duration>(
+        std::chrono::duration<double>(1.0 / static_cast<double>(fps))
+    );
+
+    auto now = clock::now();
+    if (now < next) {
+        auto remaining = next - now;
+        if (remaining > std::chrono::microseconds(1500)) {
+            std::this_thread::sleep_for(remaining - std::chrono::microseconds(1000));
+        }
+        while (clock::now() < next) {}
     }
-    CCDirector::get()->setAnimationInterval(interval);
+
+    now = clock::now();
+    next += target;
+    if (next < now) next = now;
 }
 
 static CCPoint buttonWorldPos() {
@@ -34,33 +59,88 @@ static CCPoint buttonWorldPos() {
     return CCPoint(win.width * x / 100.f, win.height * y / 100.f);
 }
 
-static CCMenuItemSpriteExtra* makeButton() {
-    auto sprite = ButtonSprite::create("FPS");
-    sprite->setScale(0.6f);
+// כפתור שאפשר לגרור (כמו GDH). לחיצה = הגדרות, גרירה = הזזה
+class DragButton : public CCLayer {
+public:
+    CCNode* m_sprite = nullptr;
+    bool m_touching = false;
+    bool m_dragged = false;
+    CCPoint m_startPos;
 
-    auto btn = CCMenuItemExt::createSpriteExtra(
-        sprite,
-        [](CCMenuItemSpriteExtra*) {
+    static DragButton* create() {
+        auto ret = new DragButton();
+        if (ret && ret->init()) {
+            ret->autorelease();
+            return ret;
+        }
+        CC_SAFE_DELETE(ret);
+        return nullptr;
+    }
+
+    bool init() override {
+        if (!CCLayer::init()) return false;
+
+        auto sprite = ButtonSprite::create("FPS");
+        sprite->setScale(0.55f);
+        this->addChild(sprite);
+        m_sprite = sprite;
+
+        this->setID("fps-boost-btn"_spr);
+        this->setTouchEnabled(true);
+        return true;
+    }
+
+    void registerWithTouchDispatcher() override {
+        CCDirector::get()->getTouchDispatcher()->addTargetedDelegate(this, -5000, true);
+    }
+
+    bool hits(CCTouch* touch) {
+        auto local = m_sprite->convertToNodeSpace(touch->getLocation());
+        auto size = m_sprite->getContentSize();
+        float pad = 10.f;
+        return local.x >= -pad && local.y >= -pad &&
+               local.x <= size.width + pad && local.y <= size.height + pad;
+    }
+
+    bool ccTouchBegan(CCTouch* touch, CCEvent*) override {
+        if (!this->isVisible() || !hits(touch)) return false;
+        m_touching = true;
+        m_dragged = false;
+        m_startPos = touch->getLocation();
+        return true;
+    }
+
+    void ccTouchMoved(CCTouch* touch, CCEvent*) override {
+        auto loc = touch->getLocation();
+        if (!m_dragged && ccpDistance(loc, m_startPos) > 12.f) m_dragged = true;
+        if (m_dragged) this->setPosition(loc);
+    }
+
+    void ccTouchEnded(CCTouch*, CCEvent*) override {
+        m_touching = false;
+        if (m_dragged) {
+            savePosition();
+        } else {
             openSettingsPopup(Mod::get(), false);
         }
-    );
-    btn->setID("fps-boost-button"_spr);
-    return btn;
-}
+    }
 
-static void addMenuButton(CCScene* scene) {
-    auto menu = CCMenu::create();
-    menu->setID("fps-boost-menu"_spr);
-    menu->setPosition({ 0.f, 0.f });
+    void ccTouchCancelled(CCTouch*, CCEvent*) override {
+        m_touching = false;
+    }
 
-    auto btn = makeButton();
-    btn->setPosition(buttonWorldPos());
-    menu->addChild(btn);
+    void savePosition() {
+        auto win = CCDirector::get()->getWinSize();
+        auto pos = this->getPosition();
+        int64_t x = static_cast<int64_t>(std::lround(pos.x / win.width * 100.f));
+        int64_t y = static_cast<int64_t>(std::lround(pos.y / win.height * 100.f));
+        x = std::clamp<int64_t>(x, 0, 100);
+        y = std::clamp<int64_t>(y, 0, 100);
+        Mod::get()->setSettingValue<int64_t>("button-x", x);
+        Mod::get()->setSettingValue<int64_t>("button-y", y);
+    }
+};
 
-    scene->addChild(menu, 10000);
-}
-
-// מסתיר חלקיקים. מדלג על צמתים עם הרבה ילדים (כמו batch nodes) כדי לא להאט.
 static void hideParticles(CCNode* node, int depth) {
     if (!node || depth > 6) return;
 
@@ -77,23 +157,35 @@ static void hideParticles(CCNode* node, int depth) {
     }
 }
 
-// הכפתור מוצג בתפריטים ונעלם בתוך שלב
+// כפתור מוצג בתפריטים ובעצירה, ונעלם בתוך שלב
 static void updateScene() {
     auto scene = CCDirector::get()->getRunningScene();
     if (!scene) return;
 
     auto playLayer = scene->getChildByType<PlayLayer>(0);
     bool inLevel = playLayer != nullptr;
-    auto existing = scene->getChildByID("fps-boost-menu"_spr);
+    bool paused = scene->getChildByType<PauseLayer>(0) != nullptr;
+    bool shouldShow = !inLevel || paused;
 
-    if (inLevel) {
-        if (existing) existing->removeFromParent();
-        if (Mod::get()->getSettingValue<bool>("hide-particles")) {
-            hideParticles(playLayer, 0);
-        }
-        return;
+    auto existing = typeinfo_cast<DragButton*>(scene->getChildByID("fps-boost-btn"_spr));
+
+    if (inLevel && Mod::get()->getSettingValue<bool>("hide-particles")) {
+        hideParticles(playLayer, 0);
     }
-    if (!existing) addMenuButton(scene);
+
+    if (shouldShow) {
+        if (!existing) {
+            auto button = DragButton::create();
+            if (button) {
+                button->setPosition(buttonWorldPos());
+                scene->addChild(button, 10000);
+            }
+        } else if (!existing->m_touching) {
+            existing->setPosition(buttonWorldPos());
+        }
+    } else if (existing) {
+        existing->removeFromParent();
+    }
 }
 
 class $modify(FpsDirector, CCDirector) {
@@ -113,27 +205,8 @@ class $modify(FpsDirector, CCDirector) {
             updateScene();
         }
 
+        limitFrameRate();
         CCDirector::drawScene();
-    }
-};
-
-// כפתור בתוך תפריט העצירה
-class $modify(FpsPauseLayer, PauseLayer) {
-    void customSetup() {
-        PauseLayer::customSetup();
-
-        if (this->getChildByIDRecursive("fps-boost-button"_spr)) return;
-
-        auto menu = this->getChildByType<CCMenu>(0);
-        if (!menu) {
-            menu = CCMenu::create();
-            menu->setPosition({ 0.f, 0.f });
-            this->addChild(menu, 100);
-        }
-
-        auto btn = makeButton();
-        btn->setPosition(menu->convertToNodeSpace(buttonWorldPos()));
-        menu->addChild(btn);
     }
 };
 
