@@ -60,16 +60,37 @@ static void addMenuButton(CCScene* scene) {
     scene->addChild(menu, 10000);
 }
 
-// מציג את הכפתור בתפריטים, ומעלים אותו בתוך שלב
-static void updateButton() {
+// מסתיר חלקיקים. מדלג על צמתים עם הרבה ילדים (כמו batch nodes) כדי לא להאט.
+static void hideParticles(CCNode* node, int depth) {
+    if (!node || depth > 6) return;
+
+    if (auto particles = typeinfo_cast<CCParticleSystem*>(node)) {
+        if (particles->isVisible()) particles->setVisible(false);
+        return;
+    }
+
+    auto children = node->getChildren();
+    if (!children || children->count() > 200) return;
+
+    for (auto child : CCArrayExt<CCNode*>(children)) {
+        hideParticles(child, depth + 1);
+    }
+}
+
+// הכפתור מוצג בתפריטים ונעלם בתוך שלב
+static void updateScene() {
     auto scene = CCDirector::get()->getRunningScene();
     if (!scene) return;
 
-    bool inLevel = scene->getChildByType<PlayLayer>(0) != nullptr;
+    auto playLayer = scene->getChildByType<PlayLayer>(0);
+    bool inLevel = playLayer != nullptr;
     auto existing = scene->getChildByID("fps-boost-menu"_spr);
 
     if (inLevel) {
         if (existing) existing->removeFromParent();
+        if (Mod::get()->getSettingValue<bool>("hide-particles")) {
+            hideParticles(playLayer, 0);
+        }
         return;
     }
     if (!existing) addMenuButton(scene);
@@ -88,8 +109,8 @@ class $modify(FpsDirector, CCDirector) {
             }
         }
 #endif
-        if (frame % 10 == 0) {
-            updateButton();
+        if (frame % 30 == 0) {
+            updateScene();
         }
 
         CCDirector::drawScene();
