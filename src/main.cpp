@@ -25,6 +25,9 @@ static void addFloatingButton(CCScene* scene) {
     if (!scene) return;
     if (scene->getChildByID("fps-boost-menu"_spr)) return;
 
+    // לא מוסיפים כפתור בתוך שלב
+    if (scene->getChildByType<PlayLayer>(0)) return;
+
     auto sprite = ButtonSprite::create("FPS");
     sprite->setScale(0.6f);
 
