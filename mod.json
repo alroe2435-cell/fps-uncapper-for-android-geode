@@ -3,27 +3,48 @@
   "gd": { "android": "2.2091" },
   "id": "elroe.fps-boost-lite",
   "name": "FPS Boost Lite",
-  "version": "v0.2.0",
+  "version": "v0.3.0",
   "developer": "Elroe",
-  "description": "Frame-rate cap/unlock and VSync off.",
+  "description": "Unlimited FPS, VSync off, floating settings button.",
   "settings": {
     "fps-override": {
       "type": "bool",
       "name": "Override FPS",
       "default": true
     },
+    "fps-unlimited": {
+      "type": "bool",
+      "name": "Unlimited FPS",
+      "default": true
+    },
     "fps-cap": {
       "type": "int",
-      "name": "FPS Cap",
-      "default": 240,
+      "name": "FPS Cap (when not unlimited)",
+      "default": 480,
       "min": 30,
-      "max": 240,
+      "max": 480,
       "control": { "input": true, "slider": true }
     },
     "vsync-off": {
       "type": "bool",
       "name": "VSync Off",
       "default": true
+    },
+    "button-x": {
+      "type": "int",
+      "name": "Button X (%)",
+      "default": 5,
+      "min": 0,
+      "max": 100,
+      "control": { "input": true, "slider": true }
+    },
+    "button-y": {
+      "type": "int",
+      "name": "Button Y (%)",
+      "default": 85,
+      "min": 0,
+      "max": 100,
+      "control": { "input": true, "slider": true }
     }
   }
 }
