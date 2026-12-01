@@ -3,9 +3,9 @@
   "gd": { "android": "2.2091" },
   "id": "elroe.fps-boost-lite",
   "name": "FPS Boost Lite",
-  "version": "v0.3.0",
+  "version": "v0.4.0",
   "developer": "Elroe",
-  "description": "Unlimited FPS, VSync off, floating settings button.",
+  "description": "Unlimited FPS, VSync off, hide particles, floating settings button.",
   "settings": {
     "fps-override": {
       "type": "bool",
@@ -29,6 +29,11 @@
       "type": "bool",
       "name": "VSync Off",
       "default": true
+    },
+    "hide-particles": {
+      "type": "bool",
+      "name": "Hide Particles (in level)",
+      "default": false
     },
     "button-x": {
       "type": "int",
