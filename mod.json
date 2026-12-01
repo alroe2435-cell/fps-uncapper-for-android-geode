@@ -2,60 +2,54 @@
   "geode": "6.0.0",
   "gd": { "android": "2.2091" },
   "id": "elroe.fps-boost-lite",
-  "name": "FPS Uncapper",
+  "name": "FPS Boost Lite",
   "version": "v0.5.0",
   "developer": "Elroe",
-  "description": "Unlimited FPS, VSync off, stable FPS limiter, draggable settings button.",
+  "description": "Unlimited FPS, precise frame pacing, VSync off, hide particles, draggable settings button (GDH style).",
+  "tags": ["performance", "utility", "customization"],
   "settings": {
-    "title-perf": {
-      "type": "title",
-      "name": "Performance"
-    },
     "fps-override": {
       "type": "bool",
-      "name": "Enable FPS control",
-      "description": "Turns the whole FPS system on or off.",
+      "name": "Override FPS",
       "default": true
     },
     "fps-unlimited": {
       "type": "bool",
       "name": "Unlimited FPS",
-      "description": "No limit at all. Turn off to use the stable cap below.",
       "default": true
     },
     "fps-cap": {
       "type": "int",
-      "name": "FPS Cap",
-      "description": "Stable limiter, used only when Unlimited FPS is off.",
-      "default": 144,
+      "name": "FPS Cap (when not unlimited)",
+      "default": 240,
       "min": 30,
       "max": 480,
       "control": { "input": true, "slider": true }
     },
+    "smooth-pacing": {
+      "type": "bool",
+      "name": "Smooth Frame Pacing",
+      "description": "Precise limiter so 150 / 240 / 250 FPS feel smooth instead of choppy.",
+      "default": true
+    },
     "vsync-off": {
       "type": "bool",
       "name": "VSync Off",
-      "description": "Lets the game render faster than the screen refresh rate.",
       "default": true
-    },
-    "title-visual": {
-      "type": "title",
-      "name": "Visuals"
     },
     "hide-particles": {
       "type": "bool",
       "name": "Hide Particles (in level)",
-      "description": "Experimental. Hides particle effects inside levels.",
       "default": false
     },
-    "title-button": {
-      "type": "title",
-      "name": "Button"
+    "show-button": {
+      "type": "bool",
+      "name": "Show Floating Button",
+      "default": true
     },
     "button-x": {
       "type": "int",
       "name": "Button X (%)",
-      "description": "Changes when you drag the button.",
       "default": 5,
       "min": 0,
       "max": 100,
@@ -64,7 +58,6 @@
     "button-y": {
       "type": "int",
       "name": "Button Y (%)",
-      "description": "Changes when you drag the button.",
       "default": 85,
       "min": 0,
       "max": 100,
