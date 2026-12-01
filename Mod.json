@@ -1,0 +1,24 @@
+{
+  "geode": "6.0.0",
+  "gd": { "android": "2.2091" },
+  "id": "elroe.fps-boost-lite",
+  "name": "FPS Boost Lite",
+  "version": "v0.1.0",
+  "developer": "Elroe",
+  "description": "Frame-rate cap/unlock for smoother, more stable performance.",
+  "settings": {
+    "fps-override": {
+      "type": "bool",
+      "name": "Override FPS",
+      "default": true
+    },
+    "fps-cap": {
+      "type": "int",
+      "name": "FPS Cap",
+      "default": 120,
+      "min": 30,
+      "max": 240,
+      "control": { "input": true, "slider": true }
+    }
+  }
+}
