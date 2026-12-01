@@ -3,9 +3,9 @@
   "gd": { "android": "2.2091" },
   "id": "elroe.fps-boost-lite",
   "name": "FPS Boost Lite",
-  "version": "v0.1.0",
+  "version": "v0.2.0",
   "developer": "Elroe",
-  "description": "Frame-rate cap/unlock for smoother, more stable performance.",
+  "description": "Frame-rate cap/unlock and VSync off.",
   "settings": {
     "fps-override": {
       "type": "bool",
@@ -15,10 +15,15 @@
     "fps-cap": {
       "type": "int",
       "name": "FPS Cap",
-      "default": 120,
+      "default": 240,
       "min": 30,
       "max": 240,
       "control": { "input": true, "slider": true }
+    },
+    "vsync-off": {
+      "type": "bool",
+      "name": "VSync Off",
+      "default": true
     }
   }
 }
