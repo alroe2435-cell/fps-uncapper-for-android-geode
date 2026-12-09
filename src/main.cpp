@@ -26,7 +26,6 @@ FPSConfig& cfg() {
 
 void applyThreadPriority(bool high) {
 #ifdef GEODE_IS_ANDROID
-    // -10 gives high priority without requiring root permissions
     setpriority(PRIO_PROCESS, 0, high ? -10 : 0);
 #endif
 }
@@ -59,9 +58,6 @@ $execute {
     refreshConfig();
 }
 
-// ---------------------------------------------------------------------------
-// PC-Grade Frame Pacing (Low Heat + Zero Micro-Stutter)
-// ---------------------------------------------------------------------------
 class $modify(FPSDirector, CCDirector) {
     void drawScene() {
         auto& c = cfg();
@@ -91,13 +87,11 @@ class $modify(FPSDirector, CCDirector) {
         deadline += interval;
 
         auto after = Clock::now();
-        // Smooth catch-up window: prevents rubber-banding after a lag spike
         if (after > deadline + interval) {
             deadline = after;
             return;
         }
 
-        // Optimized 350us spin window: keeps 470 FPS rock-solid without overheating mobile CPUs
         constexpr auto spin = std::chrono::microseconds(350);
         auto sleepUntil = deadline - spin;
         if (Clock::now() < sleepUntil) {
@@ -135,9 +129,6 @@ class $modify(FPSDirector, CCDirector) {
     }
 };
 
-// ---------------------------------------------------------------------------
-// Complete Particle Culling (Stops simulation + GPU vertex submission)
-// ---------------------------------------------------------------------------
 class $modify(FPSParticles, CCParticleSystem) {
     void update(float dt) {
         if (cfg().hideParticles && PlayLayer::get()) {
@@ -149,9 +140,6 @@ class $modify(FPSParticles, CCParticleSystem) {
     }
 };
 
-// ---------------------------------------------------------------------------
-// Zero Glow Draw Calls
-// ---------------------------------------------------------------------------
 class $modify(FPSGameObject, GameObject) {
     void addGlow(gd::string frame) {
         if (cfg().removeGlow && PlayLayer::get()) return;
@@ -159,9 +147,6 @@ class $modify(FPSGameObject, GameObject) {
     }
 };
 
-// ---------------------------------------------------------------------------
-// Disable Screen Shake (Eliminates camera transform stutters)
-// ---------------------------------------------------------------------------
 class $modify(FPSBaseGameLayer, GJBaseGameLayer) {
     void shakeCamera(float duration, float strength, float interval) {
         if (cfg().noShake) return;
@@ -169,9 +154,6 @@ class $modify(FPSBaseGameLayer, GJBaseGameLayer) {
     }
 };
 
-// ---------------------------------------------------------------------------
-// Aggressive Texture Cache Cleanup on Level Exit
-// ---------------------------------------------------------------------------
 class $modify(FPSPlayLayer, PlayLayer) {
     void onQuit() {
         PlayLayer::onQuit();
@@ -181,9 +163,6 @@ class $modify(FPSPlayLayer, PlayLayer) {
     }
 };
 
-// ---------------------------------------------------------------------------
-// Floating Button Initialization
-// ---------------------------------------------------------------------------
 class $modify(FPSMenuLayer, MenuLayer) {
     bool init() {
         if (!MenuLayer::init()) return false;
