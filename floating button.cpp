@@ -2,11 +2,8 @@
 
 using namespace geode::prelude;
 
-// Draggable button that survives scene changes (same idea as GDH's menu button):
-//  - drag it anywhere, position is saved as % of the screen
-//  - tap it to open the settings window
 class FloatingButton : public CCLayer {
-    CCSprite* m_icon = nullptr;
+    CCNode* m_icon = nullptr;
     CCPoint m_grabOffset;
     CCPoint m_startTouch;
     bool m_dragging = false;
@@ -27,14 +24,21 @@ public:
         if (!CCLayer::init()) return false;
         this->setID("fps-boost-button"_spr);
 
-        m_icon = CCSprite::createWithSpriteFrameName("GJ_optionsBtn02_001.png");
-        if (!m_icon) m_icon = CCSprite::createWithSpriteFrameName("GJ_optionsBtn_001.png");
-        m_icon->setScale(0.65f);
-        m_icon->setOpacity(190);
+        m_icon = CCNode::create();
+        m_icon->setContentSize({44, 44});
+        m_icon->setAnchorPoint({0.5f, 0.5f});
+        auto draw = CCDrawNode::create();
+        draw->drawDot({22, 20}, 22.f, {0.f, 0.f, 0.f, 0.35f});
+        draw->drawDot({22, 22}, 21.f, {0.31f, 0.86f, 0.55f, 1.f});
+        draw->drawDot({22, 22}, 18.f, {0.09f, 0.10f, 0.14f, 0.96f});
+        CCPoint bolt[] = {{25, 36}, {13, 21}, {20.5f, 21}, {17, 8}, {32, 25}, {24, 25}};
+        draw->drawPolygon(bolt, 6, {0.31f, 0.86f, 0.55f, 1.f}, 0.f, {0, 0, 0, 0});
+        m_icon->addChild(draw);
+        m_icon->setScale(0.9f);
         this->addChild(m_icon);
 
         this->setTouchMode(kCCTouchesOneByOne);
-        this->setTouchPriority(-1000); // above everything, but we only swallow touches that hit the button
+        this->setTouchPriority(-1000);
         this->setTouchEnabled(true);
 
         this->applySavedPosition();
@@ -56,10 +60,9 @@ public:
     }
 
     bool hits(CCTouch* touch) {
-        if (!this->isVisible()) return false;
         auto local = this->convertToNodeSpace(touch->getLocation());
         auto box = m_icon->boundingBox();
-        box.origin -= CCPoint{8, 8}; // a bit of finger-friendly padding
+        box.origin -= CCPoint{8, 8};
         box.size += CCSize{16, 16};
         return box.containsPoint(local);
     }
@@ -70,8 +73,7 @@ public:
         m_dragging = false;
         m_startTouch = touch->getLocation();
         m_grabOffset = m_icon->getPosition() - this->convertToNodeSpace(touch->getLocation());
-        m_icon->setScale(0.6f);
-        m_icon->setOpacity(255);
+        m_icon->setScale(0.8f);
         return true;
     }
 
@@ -83,3 +85,36 @@ public:
 
         auto win = CCDirector::get()->getWinSize();
         auto target = this->convertToNodeSpace(loc) + m_grabOffset;
+        target.x = std::clamp(target.x, 12.f, win.width - 12.f);
+        target.y = std::clamp(target.y, 12.f, win.height - 12.f);
+        m_icon->setPosition(target);
+    }
+
+    void ccTouchEnded(CCTouch*, CCEvent*) override {
+        if (!m_held) return;
+        m_held = false;
+        m_icon->setScale(0.9f);
+        if (m_dragging) {
+            this->savePosition();
+        } else {
+            openFPSSettings();
+        }
+        m_dragging = false;
+    }
+
+    void ccTouchCancelled(CCTouch* t, CCEvent* e) override {
+        m_held = false;
+        m_dragging = false;
+        m_icon->setScale(0.9f);
+    }
+};
+
+static FloatingButton* g_button = nullptr;
+
+void ensureFloatingButton() {
+    if (g_button) return;
+    g_button = FloatingButton::create();
+    if (!g_button) return;
+    g_button->retain();
+    SceneManager::get()->keepAcrossScenes(g_button);
+}
