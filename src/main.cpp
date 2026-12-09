@@ -1,4 +1,5 @@
 #include "ui.hpp"
+#include <Geode/ui/OverlayManager.hpp>
 #include <Geode/modify/CCDirector.hpp>
 #include <Geode/modify/CCParticleSystem.hpp>
 #include <Geode/modify/MenuLayer.hpp>
@@ -166,9 +167,9 @@ class $modify(FPSMenuLayer, MenuLayer) {
         static FloatingButton* btn = nullptr;
         if (!btn) {
             btn = FloatingButton::create();
-            btn->retain();
-            SceneManager::get()->keepAcrossScenes(btn);
+            OverlayManager::get()->addChild(btn, 100);
         }
         return true;
     }
 };
+
