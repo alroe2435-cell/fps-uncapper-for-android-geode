@@ -1,12 +1,18 @@
 {
   "geode": "6.0.0",
-  "gd": { "android": "2.2091" },
+  "gd": {
+    "android": "2.2091"
+  },
   "id": "elroe.fps-boost-lite",
-  "name": "FPS Boost Lite",
-  "version": "v0.5.0",
+  "name": "FPS Boost Pro (PC Feel)",
+  "version": "v0.6.0",
   "developer": "Elroe",
-  "description": "Unlimited FPS, precise frame pacing, VSync off, hide particles, draggable settings button (GDH style).",
-  "tags": ["performance", "utility", "customization"],
+  "description": "PC-grade 470+ FPS frame pacing, thread priority boost, zero-stutter limiter, particle/glow/shake culling.",
+  "tags": [
+    "performance",
+    "utility",
+    "customization"
+  ],
   "settings": {
     "fps-override": {
       "type": "bool",
@@ -16,35 +22,57 @@
     "fps-unlimited": {
       "type": "bool",
       "name": "Unlimited FPS",
-      "default": true
+      "default": false
     },
     "fps-cap": {
       "type": "int",
-      "name": "FPS Cap (when not unlimited)",
-      "default": 240,
-      "min": 30,
-      "max": 480,
-      "control": { "input": true, "slider": true }
+      "name": "FPS Cap (PC Mode: 470-480)",
+      "default": 470,
+      "min": 60,
+      "max": 1000,
+      "control": {
+        "input": true,
+        "slider": true
+      }
     },
     "smooth-pacing": {
       "type": "bool",
-      "name": "Smooth Frame Pacing",
-      "description": "Precise limiter so 150 / 240 / 250 FPS feel smooth instead of choppy.",
+      "name": "PC-Grade Frame Pacing",
+      "description": "Low-heat high-precision limiter for locked 470+ FPS without thermal throttling.",
       "default": true
     },
     "vsync-off": {
       "type": "bool",
-      "name": "VSync Off",
+      "name": "VSync Off (Zero Input Lag)",
+      "default": true
+    },
+    "thread-boost": {
+      "type": "bool",
+      "name": "High Thread Priority",
+      "description": "Forces Android CPU scheduler to prioritize the game thread like a PC.",
       "default": true
     },
     "hide-particles": {
       "type": "bool",
-      "name": "Hide Particles (in level)",
-      "default": false
+      "name": "Disable Particles (Full Stop)",
+      "description": "Stops particle simulation completely instead of just hiding them.",
+      "default": true
     },
-    "show-button": {
+    "remove-glow": {
       "type": "bool",
-      "name": "Show Floating Button",
+      "name": "Remove Object Glow",
+      "description": "Eliminates extra glow draw calls for massive FPS boost.",
+      "default": true
+    },
+    "no-shake": {
+      "type": "bool",
+      "name": "Disable Screen Shake",
+      "description": "Prevents micro-stutters during heavy camera shake triggers.",
+      "default": true
+    },
+    "free-memory": {
+      "type": "bool",
+      "name": "Free Memory After Level",
       "default": true
     },
     "button-x": {
@@ -53,7 +81,10 @@
       "default": 5,
       "min": 0,
       "max": 100,
-      "control": { "input": true, "slider": true }
+      "control": {
+        "input": true,
+        "slider": true
+      }
     },
     "button-y": {
       "type": "int",
@@ -61,7 +92,10 @@
       "default": 85,
       "min": 0,
       "max": 100,
-      "control": { "input": true, "slider": true }
+      "control": {
+        "input": true,
+        "slider": true
+      }
     }
   }
 }
